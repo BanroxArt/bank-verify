@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using these metadata.
+type: software
+title: bank-verify
+abstract: >-
+  Check a claimed bank identity (name, routing number, website, phone, saved page) against the FDIC
+  list of insured banks, a FedACH directory you hold, and known fake-bank kits, and group fake-bank
+  sightings by the artifacts their operators reuse. Engineering checklist, not legal advice.
+authors:
+  - family-names: Akopian
+    given-names: Art
+    affiliation: Banrox Inc.
+    email: opensource@banrox.com
+repository-code: https://github.com/BanroxArt/bank-verify
+license: MIT
+version: 0.1.0
+date-released: 2026-11-17
+keywords:
+  - fraud
+  - phishing
+  - fake-bank
+  - routing-number
+  - fdic
+  - bank-verification
+  - threat-intelligence

@@ -1,0 +1,27 @@
+# bank-verify
+
+> Check a claimed bank identity (name, routing number, website, phone, saved page) against the FDIC list of insured banks, a FedACH directory you hold, and known fake-bank kits, and group fake-bank sightings by the routing numbers, phones and page templates their operators reuse. Engineering checklist, not legal advice.
+
+Built after Netskope's November 16, 2026 report of one PHP kit behind 29 fake online banks. Standard library only; never opens the suspect site. Tested on synthetic data only.
+
+Built and maintained by Art Akopian, CEO of Banrox (https://banrox.com).
+
+## Docs
+
+- [README.md](https://github.com/BanroxArt/bank-verify/blob/main/README.md): Rules, look-alike method, clustering, sources of data, limits.
+- [docs/sources.md](https://github.com/BanroxArt/bank-verify/blob/main/docs/sources.md): Primary sources.
+- [docs/benchmarks.md](https://github.com/BanroxArt/bank-verify/blob/main/docs/benchmarks.md): Recall, false positives and speed against the FDIC list.
+- [SKILL.md](https://github.com/BanroxArt/bank-verify/blob/main/SKILL.md): Agent skill for checking a bank.
+
+## Source
+
+- [verify.py](https://github.com/BanroxArt/bank-verify/blob/main/src/bankverify/verify.py): The BV rules and dispositions.
+- [aba.py](https://github.com/BanroxArt/bank-verify/blob/main/src/bankverify/aba.py): Routing number check digit and series.
+- [domains.py](https://github.com/BanroxArt/bank-verify/blob/main/src/bankverify/domains.py): Skeletons and look-alike tests.
+- [cluster.py](https://github.com/BanroxArt/bank-verify/blob/main/src/bankverify/cluster.py): Grouping sightings.
+- [data/kits.toml](https://github.com/BanroxArt/bank-verify/blob/main/src/bankverify/data/kits.toml): Kit signatures with sources.
+
+## Optional
+
+- [examples/claims.jsonl](https://github.com/BanroxArt/bank-verify/blob/main/examples/claims.jsonl): Six synthetic claims, one per disposition path.
+- [CHANGELOG](https://github.com/BanroxArt/bank-verify/blob/main/CHANGELOG.md): Notable changes.

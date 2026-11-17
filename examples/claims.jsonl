@@ -1,0 +1,6 @@
+{"id": "c1-real", "name": "Oakmeadow Bank", "routing": "071903181", "website": "https://www.oakmeadowbank.example/", "html_file": "pages/oakmeadow-bank.html"}
+{"id": "c2-kit", "name": "Harborline Trust", "routing": "251480576", "website": "https://harborlinetrust.example/login", "phone": "1-800-BANKING", "html_file": "pages/harborline-trust.html", "registered": "2026-11-12"}
+{"id": "c3-lookalike", "name": "Oakmeadow Bank", "routing": "071903181", "website": "https://oakmeadowbnk.example/secure"}
+{"id": "c4-wrong-name", "name": "Cedar Hollow Bank", "routing": "071903181", "website": "https://cedarhollowbank.example/"}
+{"id": "c5-bad-check-digit", "name": "Harborline Trust", "routing": "981480576"}
+{"id": "c6-renumbered", "name": "Cobalt River Bank", "routing": "042204505", "website": "cobaltriverbank.example"}

@@ -1,0 +1,7 @@
+id,name,website,city,state,source
+syn:12100,Oakmeadow Bank,https://www.oakmeadowbank.example/,Springfield,IL,synthetic
+syn:12101,Harbor Point Savings Bank,https://www.harborpointsavings.example/,Portsmouth,NH,synthetic
+syn:12102,First Lantern State Bank,https://www.lanternstatebank.example/,Lantern,KS,synthetic
+syn:12103,"Cobalt River Bank, N.A.",https://www.cobaltriverbank.example/,Dayton,OH,synthetic
+syn:12104,Prairie Ash Credit Union,https://www.prairieashcu.example/,Fargo,ND,synthetic
+syn:12105,Granite Ledger Trust Company,https://www.graniteledger.example/,Concord,NH,synthetic

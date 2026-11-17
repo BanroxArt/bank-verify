@@ -1,0 +1,44 @@
+# Fake-bank kit signatures. Every entry cites a public write-up and only
+# carries indicators that write-up published. Strong indicators (taglines,
+# strings, routing numbers, phones, domains) can match on their own; TLDs only
+# add context.
+
+[[kit]]
+id = "emendy-fake-bank-2026"
+title = "One PHP kit behind 29 fake online banks (EMENDY INVEST template)"
+first_seen = "2026-09-23"
+last_seen = "2026-11-09"
+summary = """
+Brochure-style fake banks with account-opening and online-banking login flows
+that collect credentials and personal data. Same template, tagline, routing
+number and support number on every deployment; only the bank name changes.
+One copy still carried the kit's original branding, a Bitcoin and forex
+investment script."""
+
+  [[kit.sources]]
+  publisher = "Netskope Threat Labs"
+  title = "One Phishing Kit, 29 Fake Banks"
+  date = "2026-11-16"
+  url = "https://threatlabs.netskope.com/blog/2026/11/phishing_kit_bank"
+
+  [kit.indicators]
+  taglines = [
+    "We do banking differently. We believe that people come first, and that everyone deserves a great experience every step of the way.",
+  ]
+  strings = [
+    "EMENDY INVEST",
+    "Bitcoin, forex investment and trading php script",
+  ]
+  routing_numbers = ["251480576", "981480576"]
+  phones = ["1-800-BANKING"]
+  tlds = ["sbs", "cc", "pro", "live", "online", "info"]
+  domains = [
+    "glariontrust.com", "swiftpremiumcapital.com", "northfieldreserve.com", "brayfinance.online",
+    "heritageprivate.cc", "sunraytrustbn.sbs", "gulfcoastcu.org", "kinoxcapital.com",
+    "westlinedigital.info", "vaultroyalb.com", "ubnazionale.live.loadingloading.com.ng",
+    "northgatebnk.com", "clyntelitecapital.com", "oakmontfb.com", "1stggbinc.cc",
+    "ardenovabank.com", "corepayfinance.com", "premiummaya.com", "bank.firstcp.live",
+    "qtbnk.com", "alliancetrustcu.pro", "westernfuturebnk.com", "sterlingtrusts.pro",
+    "globalheritagestandards.com", "apextrustfinbank.com", "allyunitybn.com",
+    "securecapitalcorporationlimited.com", "norexgo.com", "hyperionglobalholdings.com",
+  ]
