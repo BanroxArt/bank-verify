@@ -14,14 +14,14 @@ You help an analyst decide whether a bank in front of them exists and whether th
 
 ## 2. Load sources
 
-- `bankverify fetch-fdic --out fdic.json` for insured banks. Credit unions, trust companies and foreign banks need the user's own CSV (`id,name,website`).
+- `bankverify fetch-fdic --out fdic.json` for insured banks. Credit unions are never in it; neither are trust companies or foreign banks. Those need the user's own CSV (`id,name,website`).
 - If their institution holds the FedACH directory, use it with `--directory`. Never copy it anywhere else; the Federal Reserve's terms forbid sharing it.
 
 ## 3. Check
 
 - `bankverify check --name ... --routing ... --website ... --phone ... --page page.html --registry fdic.json [--directory FedACHdir.txt]`
 - Walk through every high finding with the evidence it gives. For BV-RTN-CHECKSUM and reserved series, the number cannot exist; say so directly.
-- For `unverified`, say what was missing (not on file is common for fintech apps and foreign banks) and what would settle it: calling the bank on the number from its regulator listing, not the number on the page.
+- For `unverified`, say what was missing (not on file is common for credit unions, fintech apps and foreign banks) and what would settle it: for BV-NCUA-CHECK, NCUA's credit union locator; otherwise calling the bank on the number from its regulator listing, not the number on the page. Never call something fake only because it is not in the FDIC list.
 
 ## 4. Several sightings
 

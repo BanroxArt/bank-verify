@@ -1,9 +1,10 @@
 """Group sightings of fake banks by what the operators reuse.
 
-Netskope's write-up of the 29-site kit makes the point that matters here:
-domains are thrown away within days, but the routing number, the support
-number, the tagline and the page template stay the same across deployments.
-So link sightings on those, not on the bank name.
+Netskope's write-up of the kit tied to 29 fake-bank domains lists the
+template, tagline, routing number and support number as common artifacts
+across deployments (pages captured from six domains shared them), and calls
+the shared artifacts "the most durable link between deployments". Domains
+come and go; link sightings on the artifacts, not on the bank name.
 
 Input is one JSON object per line:
 

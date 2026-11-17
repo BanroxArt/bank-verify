@@ -11,14 +11,20 @@ Sources this reads:
 
 A website on file means the regulator was told the bank uses that address.
 It does not mean every page on that domain is safe, and a domain missing from
-the file is not proof of fraud: non-bank fintech apps, foreign banks and
-state trust companies are not in the FDIC data.
+the file is not proof of fraud: credit unions, non-bank fintech apps, foreign
+banks and state trust companies are not in the FDIC data.
+
+Credit unions are insured by NCUA, not the FDIC, so BankFind never lists
+them. A name that says "credit union" is never matched to an FDIC bank with
+the same distinctive words: "Prairie Ash Credit Union" is not "Prairie Ash
+Bank".
 """
 
 from __future__ import annotations
 
 import csv
 import datetime as dt
+import itertools
 import json
 import re
 import unicodedata
@@ -48,6 +54,13 @@ class Institution:
         h = host_of(self.website)
         return registrable(h) if h else ""
 
+    @property
+    def kind(self) -> Kind:
+        # Everything in FDIC BankFind is FDIC-insured, so none of it is a credit union.
+        if self.source == "fdic":
+            return "bank"
+        return name_kind(self.name)
+
 
 # Words that say what kind of institution it is rather than which one.
 _GENERIC = frozenset(
@@ -66,6 +79,34 @@ def name_tokens(name: str) -> tuple[str, ...]:
     s = "".join(c for c in s if not unicodedata.combining(c))
     s = s.replace("&", " and ")
     return tuple(t for t in re.split(r"[^a-z0-9]+", s) if t)
+
+
+_CU_TOKENS = frozenset({"fcu", "cu"})
+_BANK_TOKENS = frozenset(
+    {"bank", "banking", "banc", "bancorp", "bk", "bnk", "savings", "fsb", "ssb", "trust", "national", "natl"}
+)
+
+Kind = str  # "credit_union", "bank" (any non-credit-union depository or trust), or "" (cannot tell)
+
+
+def name_kind(name: str) -> Kind:
+    """What kind of institution a name says it is, from its words alone."""
+    toks = name_tokens(name)
+    if _CU_TOKENS & set(toks) or any(a == "credit" and b == "union" for a, b in itertools.pairwise(toks)):
+        return "credit_union"
+    if _BANK_TOKENS & set(toks):
+        return "bank"
+    return ""
+
+
+def label_is_credit_union(label: str) -> bool:
+    """A domain label that reads as a credit union's: ``prairieashcu``, ``lakeshorefcu``."""
+    label = label.lower().replace("-", "")
+    return "creditunion" in label or label.endswith("cu")
+
+
+def kinds_compatible(a: Kind, b: Kind) -> bool:
+    return not (a and b and a != b)
 
 
 def name_key(name: str) -> str:
@@ -101,7 +142,13 @@ class Registry:
         return [self._by_id[i] for i in self.domains.owners.get(reg, [])]
 
     def by_name(self, name: str) -> list[Institution]:
-        return list(self._by_key.get(name_key(name), []))
+        """Institutions with the same distinctive words and a compatible kind."""
+        want = name_kind(name)
+        return [i for i in self._by_key.get(name_key(name), []) if kinds_compatible(want, i.kind)]
+
+    @property
+    def has_credit_unions(self) -> bool:
+        return any(i.kind == "credit_union" for i in self.institutions)
 
     def to_json(self) -> dict[str, Any]:
         return {

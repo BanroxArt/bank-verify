@@ -20,7 +20,7 @@ What changed on the way to these numbers, for anyone tuning it:
 - With the skeleton alone, recall was 950 of 1,000. Most misses were typos inside a folded word (`citynaional`, `centralsavngsbank`), a transposition that created a `cl` (`bancofacl`), or a short bank name with `-login` added. Comparing the plain form as well, and allowing known bolt-ons on short names, brought it to 994.
 - The second form made each claim four times slower (25 ms). The bigram filter brought it back to under 5 ms.
 
-## The 29 kit domains
+## The 29 domains in the report's IOC table
 
 Against the same FDIC list: two of the 29 come within two edits of a listed domain, both as warnings, both coincidences. The rest have no near neighbour. They are caught by the kit signature, not by the look-alike test, which is what you would expect from fake banks with invented names.
 

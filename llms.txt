@@ -2,7 +2,7 @@
 
 > Check a claimed bank identity (name, routing number, website, phone, saved page) against the FDIC list of insured banks, a FedACH directory you hold, and known fake-bank kits, and group fake-bank sightings by the routing numbers, phones and page templates their operators reuse. Engineering checklist, not legal advice.
 
-Built after Netskope's November 16, 2026 report of one PHP kit behind 29 fake online banks. Standard library only; never opens the suspect site. Tested on synthetic data only.
+Built after Netskope's November 16, 2026 report "One Phishing Kit, 29 Fake Banks", which tied 29 fake-bank domains to one campaign. A name missing from the FDIC list (credit unions are never in it) comes back unverified, with a pointer to NCUA, never likely fake. Standard library only; never opens the suspect site. Tested on synthetic data only.
 
 Built and maintained by Art Akopian, CEO of Banrox (https://banrox.com).
 

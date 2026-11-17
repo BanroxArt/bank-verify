@@ -14,6 +14,11 @@ Dispositions, worst first:
   points at a known fake either.
 - ``consistent``: the inputs you gave agree with the registries you loaded.
 
+A name or website that is simply not in the FDIC list is never ``likely_fake``
+on that ground alone: credit unions, foreign banks, trust companies and
+fintech apps are not in BankFind. Those come back ``unverified``, with a note
+to check NCUA's list when the claim could be a credit union.
+
 ``consistent`` is not "safe". Impostors use real banks' names, numbers and
 phone numbers all the time; this checks the identity, not the person.
 """
@@ -29,13 +34,22 @@ from .domains import LookAlike, host_of, registrable
 from .fedach import RoutingDirectory, RoutingRecord
 from .kits import Kit, KitHit, match
 from .page import PageFacts, phone_digits
-from .registry import Institution, Registry, name_key, name_tokens
+from .registry import (
+    Institution,
+    Registry,
+    kinds_compatible,
+    label_is_credit_union,
+    name_key,
+    name_kind,
+    name_tokens,
+)
 
 Severity = Literal["high", "warn", "info"]
 Disposition = Literal["invalid", "likely_fake", "unverified", "consistent"]
 
 # Shown with BV-TLD only; on its own a TLD proves nothing.
 CHEAP_TLDS_SOURCE = "netskope-2026-11-16"
+NCUA_LOCATOR = "https://mapping.ncua.gov/ResearchCreditUnion"
 
 
 @dataclass
@@ -87,7 +101,12 @@ class Report:
 
 
 def _name_close(claimed: str, listed: str) -> bool:
-    """Directory names are abbreviated to 36 characters; compare distinctive words."""
+    """Directory names are abbreviated to 36 characters; compare distinctive words.
+
+    A credit union and a bank never match, however alike the rest of the name.
+    """
+    if not kinds_compatible(name_kind(claimed), name_kind(listed)):
+        return False
     a = set(name_key(claimed).split())
     b = set(name_key(listed).split())
     if not a or not b:
@@ -183,6 +202,37 @@ def _routing_findings(
     return recs
 
 
+def _claims_credit_union(claim: Claim, reg: str = "") -> bool:
+    return (
+        name_kind(claim.name) == "credit_union"
+        or (bool(reg) and label_is_credit_union(reg.split(".")[0]))
+        or bool(claim.page and claim.page.ncua_claims)
+    )
+
+
+def _ncua_note(claim: Claim, registry: Registry, out: list[Finding], reg: str = "") -> None:
+    """Not in the list is not fake: say where a credit union would be listed."""
+    cu = _claims_credit_union(claim, reg)
+    if registry.has_credit_unions and not cu:
+        return
+    if cu and registry.has_credit_unions:
+        msg = (
+            "this reads as a credit union and is not in the credit union list you loaded either; check "
+            "NCUA's credit union locator for a current entry before treating it as fake"
+        )
+    elif cu:
+        msg = (
+            "this reads as a credit union; credit unions are insured by NCUA and are not in FDIC BankFind, "
+            "so not finding it there says nothing. Check NCUA's credit union locator"
+        )
+    else:
+        msg = (
+            f"{registry.label or 'the registry'} has no credit unions in it; if this is a credit union, "
+            "check NCUA's credit union locator before treating it as fake"
+        )
+    out.append(Finding("BV-NCUA-CHECK", "warn", msg, {"ncua": NCUA_LOCATOR}))
+
+
 def _site_findings(
     claim: Claim, registry: Registry | None, out: list[Finding], now: dt.date
 ) -> list[Institution]:
@@ -231,7 +281,7 @@ def _site_findings(
         return owners
     looks: list[LookAlike] = registry.domains.lookalikes(reg)
     if looks:
-        listed = [registry.by_domain(x.listed) for x in looks[:5]]
+        listed = [registry.by_domain(x.listed) for x in looks]
         # Same letters under a trick, or one edit on a long name: someone meant to
         # be mistaken for that bank. Two edits on a short name is often just
         # another bank with a similar name, so it is a warning.
@@ -239,12 +289,22 @@ def _site_findings(
             x.how in ("confusable", "other_suffix", "contains") or (x.distance == 1 and len(x.listed) >= 12)
             for x in looks
         )
+        # A credit union's own site next to a bank's (lakeshorecommunitycu.org beside
+        # lakeshorecommunity.com) is two institutions with one place name, not a trick.
+        cu_beside_banks = _claims_credit_union(claim, reg) and all(
+            i.kind == "bank" for owners_ in listed for i in owners_
+        )
         out.append(
             Finding(
                 "BV-DOMAIN-LOOKALIKE",
-                "high" if strong else "warn",
+                "high" if strong and not cu_beside_banks else "warn",
                 f"{reg} is not on file but looks like {looks[0].listed} "
-                f"({', '.join(i.name for i in listed[0][:2])})",
+                f"({', '.join(i.name for i in listed[0][:2])})"
+                + (
+                    "; that is a bank, and a credit union with a similar name is not in FDIC data"
+                    if cu_beside_banks
+                    else ""
+                ),
                 {
                     "domain": reg,
                     "near": [{"domain": x.listed, "how": x.how, "distance": x.distance} for x in looks[:5]],
@@ -252,6 +312,8 @@ def _site_findings(
             )
         )
     named = registry.by_name(claim.name) if claim.name else []
+    if named and _claims_credit_union(claim, reg):
+        named = [i for i in named if i.kind != "bank"]
     if named:
         sites = sorted({i.domain for i in named if i.domain})
         out.append(
@@ -281,14 +343,19 @@ def _site_findings(
                     {"name_key": name_key(claim.name)},
                 )
             )
+    if not named:
+        _ncua_note(claim, registry, out, reg)
     if claim.page is not None:
         if claim.page.fdic_claims:
+            # A warning, not high: banks run product sites on domains they never reported,
+            # so a miss in the FDIC list cannot make a page fake by itself.
             out.append(
                 Finding(
                     "BV-FDIC-CLAIM",
-                    "high",
-                    "page claims FDIC insurance, but the domain is not on file for any insured bank "
-                    "(12 CFR 328.102 prohibits misrepresenting insured status)",
+                    "warn",
+                    "page claims FDIC insurance, but the domain is not on file for any insured bank; "
+                    "confirm with the bank on the number in its FDIC listing (12 CFR 328.102 prohibits "
+                    "misrepresenting insured status)",
                     {"phrases": claim.page.fdic_claims, "domain": reg},
                 )
             )
@@ -354,6 +421,7 @@ def verify(
             findings.append(
                 Finding("BV-NAME-UNLISTED", "warn", f"no listed institution is called {claim.name!r}", {})
             )
+            _ncua_note(claim, registry, findings)
     _page_routing(claim, findings)
     hits = match(
         kits or [],

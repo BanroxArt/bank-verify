@@ -203,7 +203,9 @@ def cmd_fetch_fdic(a: argparse.Namespace) -> int:
 
 def cmd_kits(a: argparse.Namespace) -> int:
     for k in kits.load(Path(a.kits) if a.kits else None):
-        print(f"{k.id}  {k.first_seen}..{k.last_seen}  {k.title}")
+        print(f"{k.id}  {k.title}")
+        if k.first_seen or k.last_seen:
+            print(f"    first detections {k.first_seen} to {k.last_seen}")
         for s in k.sources:
             print(f"    {s.get('publisher', '')}, {s.get('date', '')}: {s['url']}")
     return 0

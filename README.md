@@ -1,6 +1,6 @@
 # bank-verify
 
-Is this bank real? Give it what you were handed (a bank name, a routing number, a website, a support number, a saved copy of the page) and it checks each piece against the FDIC's list of insured institutions, a FedACH routing directory you already hold, and signatures of known fake-bank kits. It also groups fake-bank sightings by the things their operators reuse, so the next copy of a kit is caught on day one instead of after it gets a reputation score.
+Is this bank real? Give it what you were handed (a bank name, a routing number, a website, a support number, a saved copy of the page) and it checks each piece against the FDIC's list of insured institutions, a FedACH routing directory you already hold, and signatures of known fake-bank kits. It also groups fake-bank sightings by the things their operators reuse, so a new copy of a kit that reuses them can be linked to the others as soon as it is seen, without waiting for a reputation score.
 
 Built and maintained by Art Akopian, CEO of [Banrox](https://banrox.com).
 
@@ -8,13 +8,20 @@ Built and maintained by Art Akopian, CEO of [Banrox](https://banrox.com).
 
 ## Why
 
-On November 16, 2026 Netskope Threat Labs published [One Phishing Kit, 29 Fake Banks](https://threatlabs.netskope.com/blog/2026/11/phishing_kit_bank). Between September 23 and November 9, 2026 it found 29 fake online banks ("Sunray Trust", "Quartz Bank", "Western Future Bank" and so on) built from one PHP kit, with account-opening and online-banking login pages that collect credentials and personal data. Every copy had the same tagline, the same routing number (251480576, one copy with 981480576), the same "1-800-BANKING" support number and the same page layout. One still showed the kit's original branding, a "Bitcoin, forex investment and trading php script". About a third of the domains had no antivirus or URL-scanner verdicts when first seen; one was first seen a day after its domain was registered.
+On November 16, 2026 Netskope Threat Labs published [One Phishing Kit, 29 Fake Banks](https://threatlabs.netskope.com/blog/2026/11/phishing_kit_bank). It tied 29 fake-bank domains to one campaign. Its IOC table covers September 22 to November 11, 2026, and the first-detection dates in it run from September 23 to November 9. The sites ("Sunray Trust", "Quartz Bank", "Western Future Bank" and so on) have account-opening and online-banking login flows built to collect credentials and personal data.
+
+What the report ties to the kit, and how far each point reaches:
+
+- Pages captured from six of the domains share an identical template: the same layout, tagline, fake routing number (251480576) and support number (1-800-BANKING), with only the bank name swapped. The report lists these as common artifacts across deployments. It does not say every one of the 29 sites showed them, and this package does not assume it.
+- One deployment used a one-digit variant of the routing number, 981480576. The report names Western Future Bank as the site with the one-digit variant.
+- One sample still carried the kit's original template branding: "EMENDY INVEST, Bitcoin, forex investment and trading php script".
+- In Netskope's words, "Roughly one-third of the confirmed fake-bank domains had no VirusTotal detections when we first observed them". One fake bank was first observed one day after its domain was registered.
 
 Two things in that write-up are worth turning into code.
 
 First, the fake banks are checkable against public records. The FDIC publishes every insured bank with the web address the bank reports. Routing numbers have a check digit and a series structure set by the ABA, and the Federal Reserve's directory says which numbers are assigned. 981480576 fails the check digit and sits in a series ABA reserves for future use; no bank can have it. 251480576 passes the check digit but is in the 21-32 thrift series, where ABA has assigned no new numbers since 1985, and a lookup in the directory settles the rest.
 
-Second, the operators throw domains away but keep the kit. Netskope's own conclusion is that the shared artifacts (template, routing number, support number) are the most durable link between deployments. That is a join, and it is cheap.
+Second, the operators throw domains away but keep the kit. Netskope calls the shared artifacts "the most durable link between deployments", and says the template, routing number, support number and naming conventions give defenders a way to identify the next deployment. That is a join, and it is cheap.
 
 Who sees these claims in practice:
 
@@ -34,11 +41,12 @@ Who sees these claims in practice:
 | BV-RTN-NAME | high | the directory lists the number under a different institution |
 | BV-RTN-RENUMBERED | info | the directory says to route to a newer number (record type 2) |
 | BV-RTN-PHONE | info | the phone differs from the directory contact, which is a payments-operations line, so this alone means little |
-| BV-DOMAIN-LOOKALIKE | high / warn | not on file, but close to a domain that is (see below) |
-| BV-NAME-DOMAIN | high / warn | the name matches a listed institution, but the site is not one it has on file |
+| BV-DOMAIN-LOOKALIKE | high / warn | not on file, but close to a domain that is (see below); only a warning when the claim reads as a credit union and the near domains belong to banks |
+| BV-NAME-DOMAIN | high / warn | the name matches a listed institution of the same kind, but the site is not one it has on file |
 | BV-DOMAIN-NAME | warn | the domain is on file, but for a different institution than the one named |
 | BV-DOMAIN-UNLISTED, BV-NAME-UNLISTED | warn | nothing on file for this domain or this name |
-| BV-FDIC-CLAIM | high | the saved page claims FDIC insurance on a domain not on file for any insured bank; 12 CFR 328.102 prohibits misrepresenting insured status |
+| BV-NCUA-CHECK | warn | not found, and either the claim reads as a credit union or the registry you loaded has no credit unions; check NCUA's list before calling it fake |
+| BV-FDIC-CLAIM | warn | the saved page claims FDIC insurance on a domain not on file for any insured bank; 12 CFR 328.102 prohibits misrepresenting insured status, but banks also run sites on domains they never reported, so this alone is not high |
 | BV-LOGIN-UNLISTED | warn | the saved page asks for a password on a domain not on file |
 | BV-DOMAIN-AGE | high / warn | registered under 30 days ago (high) or under 90 (warn), from a date you give or an RDAP lookup |
 | BV-TLD | info | one of the low-cost TLDs the kit used; honest sites use them too, so it never decides anything |
@@ -46,6 +54,8 @@ Who sees these claims in practice:
 | BV-PAGE-RTN | info | the page shows routing numbers other than the one claimed |
 
 Dispositions, worst first: `invalid` (the routing number cannot exist), `likely_fake` (any high finding), `unverified` (warnings only), `consistent`.
+
+A name or website that is only missing from the FDIC list comes back `unverified`, never `likely_fake`. Credit unions, foreign banks, trust companies and fintech apps are not in BankFind, so a miss there says nothing on its own. `likely_fake` needs something positive: a kit indicator, a routing number that belongs to someone else or is not in the directory, a look-alike of a listed bank's domain, a listed bank's name on a site it does not use, or a brand-new domain.
 
 ### Look-alike domains
 
@@ -59,7 +69,7 @@ Tests 1 and 2, and a single edit on a long name, are high. Two edits is a warnin
 
 ### Kit signatures
 
-`src/bankverify/data/kits.toml` holds one kit today, with every indicator taken from the Netskope report and the report cited. A kit matches on any strong indicator; two kinds of strong indicator make it `high` confidence. TLDs only add context. Add your own with `--kits your.toml`; the loader refuses an entry without a source.
+`src/bankverify/data/kits.toml` holds one kit today, with every indicator taken from the Netskope report and the report cited. The tagline, routing numbers, phone and kit branding come from the report's list of common artifacts, which it ties to pages captured from six domains; the 29 domains come from its IOC table. A site on that list may not show the tagline or the routing number, which is why the domains are indicators in their own right. A kit matches on any strong indicator; two kinds of strong indicator make it `high` confidence. TLDs only add context. Add your own with `--kits your.toml`; the loader refuses an entry without a source.
 
 ### Clustering sightings
 
@@ -98,7 +108,13 @@ Exit codes for `check`: 0 consistent, 3 unverified, 2 likely fake or invalid, 1 
 - **FDIC.** `fetch-fdic` pages through the BankFind Suite institutions API (`https://api.fdic.gov/banks/institutions`, fields NAME, CERT, WEBADDR, CITY, STALP, filtered to ACTIVE:1) and writes a snapshot stamped with the API's index timestamp. The API needs no key. The raw API JSON also loads directly.
 - **Your own CSV** with `id,name,website` (and optionally `city,state,source`) for credit unions, trust companies, foreign banks, or your own counterparties. Pass `--registry` more than once to merge.
 
-Credit unions are not in the FDIC data. NCUA publishes credit union data separately; load what you use as a CSV.
+Credit unions are not in the FDIC data; they are insured by NCUA. So:
+
+- A name that says credit union (Credit Union, FCU, CU) is never matched to an FDIC bank with the same other words. "Prairie Ash Credit Union" is not "Prairie Ash Bank", and a FedACH entry for one does not vouch for the other.
+- A credit union that is not in the registry you loaded comes back `unverified` with BV-NCUA-CHECK, pointing at NCUA's [credit union locator](https://mapping.ncua.gov/ResearchCreditUnion). It is never `likely_fake` for that reason.
+- NCUA publishes call report data, including credit union names, as [quarterly downloads](https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data). Turn the part you use into a CSV with `id,name,website` and load it with a second `--registry`.
+
+The routing directory is a different matter: FedACH lists credit unions alongside banks, so a routing number missing from a FedACH directory you loaded is still BV-RTN-UNLISTED.
 
 ### Routing directory
 
@@ -114,10 +130,11 @@ The package never opens the suspect site. Give it HTML you already captured in a
 
 ## Limits
 
-- Not on file is not proof of fraud. Fintech apps that are not banks, foreign banks, state trust companies and credit unions are absent from the FDIC data, and some banks run product sites on domains they never reported.
+- Not on file is not proof of fraud. Fintech apps that are not banks, foreign banks, state trust companies and credit unions are absent from the FDIC data, and some banks run product sites on domains they never reported. That is why a miss alone is `unverified`.
 - On file is not proof of safety. A real bank's domain can host a compromised page, and a caller can quote a real bank's real routing number.
 - Registrable domains use a short built-in list of multi-label suffixes (co.uk, com.ng and similar), not the full Public Suffix List.
-- Name matching uses the distinctive words of a name after dropping words like Bank, Trust, National, First and Credit Union. Two different banks can share those words; findings say "matches a listed institution", not "is".
+- Name matching uses the distinctive words of a name after dropping words like Bank, Trust, National, First and Credit Union, then refuses to pair a credit union with a bank. Two different banks can still share those words; findings say "matches a listed institution", not "is".
+- Credit union detection reads the name (Credit Union, FCU, CU), the domain label (ending in `cu`, or containing `creditunion`) and NCUA insurance wording on a saved page. The kit in the report also used credit-union-style names (gulfcoastcu.org, alliancetrustcu.pro); those are still caught by the kit signature.
 - The FDIC digital sign rule (12 CFR 328.5) is not enforced until April 1, 2027 under the January 29, 2026 final rule, so a missing sign on a real bank's site is not flagged.
 - One kit is on file. The schema takes more, each with its source.
 - Look-alike checks against about 4,100 FDIC domains take about 5 ms per claim on one core; see `docs/benchmarks.md`.
